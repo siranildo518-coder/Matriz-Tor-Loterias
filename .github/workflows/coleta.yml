@@ -20,6 +20,7 @@ jobs:
           f=pathlib.Path('resultados.json')
           db=json.loads(f.read_text()) if f.exists() else {}
           regras={'LF':(15,1,25),'MS':(6,1,60),'QN':(5,1,80),'LM':(20,0,99),'DI':(7,1,31)}
+          lf_gravada=False
           for k,v in p.items():
               if k not in regras: continue
               n,a,b=regras[k]
@@ -30,7 +31,7 @@ jobs:
                   print(f'Ignorado campo vazio ou invalido: {k}')
                   continue
               if c<=0 or len(d)!=n or len(set(d))!=n or not all(a<=x<=b for x in d):
-                  print(f'Ignorado resultado invalido: {k}')
+                  print(f'Ignorado resultado invalido: {k}; concurso={c}; quantidade={len(d)}; distintas={len(set(d))}; fora da faixa={sum(not a<=x<=b for x in d)}')
                   continue
               historico=db.setdefault(k,{})
               novo={'dezenas':[f'{x:02d}' for x in sorted(d)]}
@@ -39,6 +40,35 @@ jobs:
                       print(f'Conflito bloqueado: {k} concurso {c}')
                   continue
               historico[str(c)]=novo
+              if k=='LF': lf_gravada=True
+          # Recuperacao exclusiva da LF: nunca gravar OCR incompleto.
+          if not lf_gravada and 'LF' in p:
+              from urllib.request import Request, urlopen
+              from datetime import datetime
+              from zoneinfo import ZoneInfo
+              historico=db.setdefault('LF',{})
+              ultimo=max((int(x) for x in historico if str(x).isdigit()),default=0)
+              alvo=ultimo+1
+              if ultimo>0:
+                  for host in ('servicebus3.caixa.gov.br','servicebus2.caixa.gov.br'):
+                      try:
+                          url=f'https://{host}/portaldeloterias/api/lotofacil/{alvo}'
+                          req=Request(url,headers={'Accept':'application/json','User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'})
+                          with urlopen(req,timeout=10) as resp:
+                              dados=json.load(resp)
+                          c=int(dados['numero'])
+                          lista=dados['listaDezenas']
+                          if not isinstance(lista,list): raise ValueError('lista ausente')
+                          d=[int(x) for x in lista]
+                          data=datetime.strptime(dados['dataApuracao'],'%d/%m/%Y').date()
+                          hoje=datetime.now(ZoneInfo('America/Sao_Paulo')).date()
+                          if c!=alvo or data>hoje or len(d)!=15 or len(set(d))!=15 or not all(1<=x<=25 for x in d):
+                              raise ValueError('concurso ou dezenas invalidos')
+                          historico[str(c)]={'dezenas':[f'{x:02d}' for x in sorted(d)]}
+                          print(f'LF recuperada pela Caixa: concurso {c}')
+                          break
+                      except Exception as exc:
+                          print(f'LF reserva {host}: {type(exc).__name__}: {exc}')
           f.write_text(json.dumps(db,ensure_ascii=False,indent=2))
           PY
           git config user.name github-actions
