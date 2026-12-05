@@ -42,7 +42,7 @@ jobs:
               historico[str(c)]=novo
               if k=='LF': lf_gravada=True
           # Recuperacao exclusiva da LF: nunca gravar OCR incompleto.
-          if not lf_gravada and 'LF' in p:
+          if not lf_gravada:
               from urllib.request import Request, urlopen
               from datetime import datetime
               from zoneinfo import ZoneInfo
@@ -50,7 +50,7 @@ jobs:
               ultimo=max((int(x) for x in historico if str(x).isdigit()),default=0)
               alvo=ultimo+1
               if ultimo>0:
-                  for host in ('servicebus3.caixa.gov.br','servicebus2.caixa.gov.br'):
+                  for host in ('servicebus3.caixa.gov.br','servicebus2.caixa.gov.br','servicebus.caixa.gov.br'):
                       try:
                           url=f'https://{host}/portaldeloterias/api/lotofacil/{alvo}'
                           req=Request(url,headers={'Accept':'application/json','User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'})
@@ -69,6 +69,8 @@ jobs:
                           break
                       except Exception as exc:
                           print(f'LF reserva {host}: {type(exc).__name__}: {exc}')
+                  if str(alvo) not in historico:
+                      print(f'LF pendente: concurso {alvo}; nenhuma fonte confirmou 15 dezenas')
           f.write_text(json.dumps(db,ensure_ascii=False,indent=2))
           PY
           git config user.name github-actions
