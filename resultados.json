@@ -371,7 +371,12 @@
       ],
       "data": "17/12/2026",
       "fonteData": "InfoMoney",
-      "dataColeta": "18/12/2026"
+      "dataColeta": "18/12/2026",
+      "numeroConcursoProximo": 1376,
+      "dataProximoConcurso": "18/12/2026",
+      "valorEstimadoProximoConcurso": 450000,
+      "acumulado": true,
+      "fontePremio": "CAIXA API oficial"
     }
   },
   "LF": {
@@ -1022,7 +1027,12 @@
       ],
       "dataColeta": "18/12/2026",
       "data": "18/12/2026",
-      "fonteData": "UOL"
+      "fonteData": "UOL",
+      "numeroConcursoProximo": 3859,
+      "dataProximoConcurso": "19/12/2026",
+      "valorEstimadoProximoConcurso": 2000000,
+      "acumulado": false,
+      "fontePremio": "CAIXA API oficial"
     }
   },
   "LM": {
@@ -1353,12 +1363,18 @@
         "63",
         "79",
         "86",
-        "91",
-        "96"
+        "96",
+        "99"
       ],
       "dataColeta": "16/12/2026",
       "data": "16/12/2026",
-      "fonteData": "InfoMoney / UOL"
+      "fonteData": "InfoMoney / UOL",
+      "numeroConcursoProximo": 3013,
+      "dataProximoConcurso": "18/12/2026",
+      "valorEstimadoProximoConcurso": 4700000,
+      "acumulado": true,
+      "fontePremio": "CAIXA API oficial",
+      "corrigidoPelaCaixa": true
     }
   },
   "MS": {
@@ -1535,7 +1551,12 @@
       ],
       "dataColeta": "15/12/2026",
       "data": "15/12/2026",
-      "fonteData": "Folha de S.Paulo"
+      "fonteData": "Folha de S.Paulo",
+      "numeroConcursoProximo": 3100,
+      "dataProximoConcurso": "01/01/2027",
+      "valorEstimadoProximoConcurso": 1000000000,
+      "acumulado": false,
+      "fontePremio": "CAIXA API oficial"
     }
   },
   "QN": {
@@ -1797,7 +1818,12 @@
       ],
       "dataColeta": "18/12/2026",
       "data": "18/12/2026",
-      "fonteData": "UOL"
+      "fonteData": "UOL",
+      "numeroConcursoProximo": 7191,
+      "dataProximoConcurso": "19/12/2026",
+      "valorEstimadoProximoConcurso": 1200000,
+      "acumulado": true,
+      "fontePremio": "CAIXA API oficial"
     }
   }
 }

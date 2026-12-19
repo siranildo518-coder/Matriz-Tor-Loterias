@@ -87,14 +87,14 @@ jobs:
                           print(f'LF reserva {host}: {type(exc).__name__}: {exc}')
                   if str(alvo) not in historico:
                       print(f'LF pendente: concurso {alvo}; nenhuma fonte confirmou 15 dezenas')
-          # Consulta a data do concurso EXATO, sem substituir as dezenas coletadas.
+          # Consulta metadados do concurso EXATO, sem substituir as dezenas coletadas.
           slugs={'LF':'lotofacil','MS':'megasena','QN':'quina','LM':'lotomania','DI':'diadesorte'}
           def completar_data(k):
               grupo=db.get(k,{})
               if not grupo: return
               c=max(map(int,grupo))
               row=grupo[str(c)]
-              if row.get('data'): return
+              if row.get('data') and row.get('dataProximoConcurso') and row.get('numeroConcursoProximo') and row.get('valorEstimadoProximoConcurso',0)>0 and isinstance(row.get('acumulado'),bool): return
               for host in ('servicebus3.caixa.gov.br','servicebus2.caixa.gov.br'):
                   try:
                       req=Request(f'https://{host}/portaldeloterias/api/{slugs[k]}/{c}',headers={'Accept':'application/json','User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'})
@@ -102,6 +102,16 @@ jobs:
                       data=data_valida(dado.get('dataApuracao'))
                       if int(dado.get('numero',0))==c and data:
                           row.update(data=data,fonteData='CAIXA')
+                          prox=dado.get('numeroConcursoProximo')
+                          dia=dado.get('dataProximoConcurso')
+                          premio=dado.get('valorEstimadoProximoConcurso')
+                          if isinstance(prox,int) and prox>c:
+                              row['numeroConcursoProximo']=prox
+                              if dia and datetime.strptime(dia,'%d/%m/%Y').date()>=datetime.strptime(data,'%d/%m/%Y').date():
+                                  row['dataProximoConcurso']=dia
+                              if isinstance(premio,(int,float)) and premio>0:
+                                  row.update(valorEstimadoProximoConcurso=premio,fontePremio='CAIXA API')
+                              if isinstance(dado.get('acumulado'),bool): row['acumulado']=dado['acumulado']
                           return
                   except (OSError,ValueError,TypeError): pass
           with ThreadPoolExecutor(max_workers=5) as pool:
