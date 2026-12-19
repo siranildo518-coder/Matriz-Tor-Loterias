@@ -16,6 +16,17 @@ jobs:
         run: |
           python - <<'PY'
           import json, os, pathlib
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          from urllib.request import Request, urlopen
+          from concurrent.futures import ThreadPoolExecutor
+          hoje=datetime.now(ZoneInfo('America/Sao_Paulo')).date()
+          coleta=hoje.strftime('%d/%m/%Y')
+          def data_valida(valor):
+              try:
+                  dt=datetime.strptime(str(valor), '%d/%m/%Y').date()
+                  return dt.strftime('%d/%m/%Y') if dt<=hoje else None
+              except (TypeError, ValueError): return None
           p=json.load(open(os.environ['GITHUB_EVENT_PATH']))['client_payload']
           f=pathlib.Path('resultados.json')
           db=json.loads(f.read_text()) if f.exists() else {}
@@ -34,10 +45,15 @@ jobs:
                   print(f'Ignorado resultado invalido: {k}; concurso={c}; quantidade={len(d)}; distintas={len(set(d))}; fora da faixa={sum(not a<=x<=b for x in d)}')
                   continue
               historico=db.setdefault(k,{})
-              novo={'dezenas':[f'{x:02d}' for x in sorted(d)]}
+              novo={'dezenas':[f'{x:02d}' for x in sorted(d)],'dataColeta':coleta}
+              data_payload=data_valida(v.get('dataApuracao') or v.get('data'))
+              if data_payload: novo.update(data=data_payload,fonteData='MacroDroid')
               if str(c) in historico:
-                  if historico[str(c)] != novo:
+                  anterior=historico[str(c)]
+                  if anterior.get('dezenas') != novo['dezenas']:
                       print(f'Conflito bloqueado: {k} concurso {c}')
+                  elif data_payload and not anterior.get('data'):
+                      anterior.update(data=data_payload,fonteData='MacroDroid')
                   continue
               historico[str(c)]=novo
               if k=='LF': lf_gravada=True
@@ -64,13 +80,32 @@ jobs:
                           hoje=datetime.now(ZoneInfo('America/Sao_Paulo')).date()
                           if c!=alvo or data>hoje or len(d)!=15 or len(set(d))!=15 or not all(1<=x<=25 for x in d):
                               raise ValueError('concurso ou dezenas invalidos')
-                          historico[str(c)]={'dezenas':[f'{x:02d}' for x in sorted(d)]}
+                          historico[str(c)]={'dezenas':[f'{x:02d}' for x in sorted(d)],'data':data.strftime('%d/%m/%Y'),'dataColeta':coleta,'fonteData':'CAIXA'}
                           print(f'LF recuperada pela Caixa: concurso {c}')
                           break
                       except Exception as exc:
                           print(f'LF reserva {host}: {type(exc).__name__}: {exc}')
                   if str(alvo) not in historico:
                       print(f'LF pendente: concurso {alvo}; nenhuma fonte confirmou 15 dezenas')
+          # Consulta a data do concurso EXATO, sem substituir as dezenas coletadas.
+          slugs={'LF':'lotofacil','MS':'megasena','QN':'quina','LM':'lotomania','DI':'diadesorte'}
+          def completar_data(k):
+              grupo=db.get(k,{})
+              if not grupo: return
+              c=max(map(int,grupo))
+              row=grupo[str(c)]
+              if row.get('data'): return
+              for host in ('servicebus3.caixa.gov.br','servicebus2.caixa.gov.br'):
+                  try:
+                      req=Request(f'https://{host}/portaldeloterias/api/{slugs[k]}/{c}',headers={'Accept':'application/json','User-Agent':'Mozilla/5.0','Cache-Control':'no-cache'})
+                      with urlopen(req,timeout=4) as resp: dado=json.load(resp)
+                      data=data_valida(dado.get('dataApuracao'))
+                      if int(dado.get('numero',0))==c and data:
+                          row.update(data=data,fonteData='CAIXA')
+                          return
+                  except (OSError,ValueError,TypeError): pass
+          with ThreadPoolExecutor(max_workers=5) as pool:
+              list(pool.map(completar_data,slugs))
           f.write_text(json.dumps(db,ensure_ascii=False,indent=2))
           PY
           git config user.name github-actions
