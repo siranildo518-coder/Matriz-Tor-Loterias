@@ -1868,6 +1868,16 @@
       "valorEstimadoProximoConcurso": 1200000,
       "acumulado": true,
       "fontePremio": "CAIXA API oficial"
+    },
+    "7191": {
+      "dezenas": [
+        "04",
+        "24",
+        "45",
+        "54",
+        "66"
+      ],
+      "dataColeta": "19/12/2026"
     }
   }
 }
